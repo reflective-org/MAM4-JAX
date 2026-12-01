@@ -1,4 +1,4 @@
-# Contributing to the radiative forcing tutorial
+# Contributing to MAM4-JAX
 
 Thank you for your interest in contributing! This document provides guidelines for contributing to the project.
 All contributors are expected to follow our [Code of Conduct](./CODE_OF_CONDUCT.md).
