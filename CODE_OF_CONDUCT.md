@@ -46,14 +46,14 @@ We agree to restrict the following behaviors in our community. Instances, threat
 
 Tensions can occur between community members even when they are trying their best to collaborate. Not every conflict represents a code of conduct violation, and this Code of Conduct reinforces encouraged behaviors and norms that can help avoid conflicts and minimize harm.
 
-When an incident does occur, it is important to report it promptly. To report a possible violation, **If you experience or witness behavior that violates this Code of Conduct, please report it by emailing contact@reflective.org. Reports can be submitted by the affected person or by a witness.
+When an incident does occur, it is important to report it promptly. If you experience or witness behavior that violates this Code of Conduct, please report it by emailing contact@reflective.org. Reports can be submitted by the affected person or by a witness.
 When reporting, please include (to the extent you're comfortable):
 - Your contact information, so we can follow up
 - Names (real, usernames, or pseudonyms) of any individuals involved
 - A description of what happened, including any available context
 - Links to or screenshots of relevant messages, commits, issues, or PRs
 - The date and approximate time of the incident
-- Any additional information that may be helpful**
+- Any additional information that may be helpful
 
 Community Moderators take reports of violations seriously and will make every effort to respond in a timely manner. They will investigate all reports of code of conduct violations, reviewing messages, logs, and recordings, or interviewing witnesses and other participants. Community Moderators will keep investigation and enforcement actions as transparent as possible while prioritizing safety and confidentiality. In order to honor these values, enforcement actions are carried out in private with the involved parties, but communicating to the whole community may be part of a mutually agreed upon resolution.
 
