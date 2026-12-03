@@ -1104,12 +1104,15 @@ def _mam_amicphys_1subarea_clear(state: dict[str, Any],
 
     qaer_sv1 = qaer
     qgas_avg = jnp.zeros_like(qgas)
+    # H2SO4 first-order uptake rate (1/s) for newnuc's KK2002 factor;
+    # 0 when condensation is off (modal_aero_amicphys.F90:1822).
+    uptkrate_h2so4 = jnp.zeros_like(qgas[..., 0])
 
     if mdo_gasaerexch:
         # M3.6 PR-D + PR-E — H2SO4 analytical-solver path + SOA exchange.
         # Returns the post-substep qgas/qaer plus qgas_avg (the
         # time-averaged H2SO4 vmr that newnuc consumes, PR-F3).
-        qgas, qaer, qgas_avg = _mam_gasaerexch_1subarea(
+        qgas, qaer, qgas_avg, uptkrate_h2so4 = _mam_gasaerexch_1subarea(
             qgas, qaer, qnum, qwtr,
             state["dgncur_a"], state["dgncur_awet"], state["wetdens"],
             state["t"], state["pmid"], state["deltat"],
@@ -1134,6 +1137,7 @@ def _mam_amicphys_1subarea_clear(state: dict[str, Any],
             qgas, qgas_avg, qnum, qaer, qwtr,
             state["t"], state["pmid"], state["deltat"],
             state["zmid"], state["pblh"], state["relhum"],
+            uptkrate_h2so4,
         )
     if mdo_coag:
         # M3.6 PR-G3 — Brownian inter/intramodal coagulation.
@@ -1321,7 +1325,11 @@ def _mam_gasaerexch_1subarea(qgas, qaer, qnum, qwtr,
     new_qaer = qaer.at[..., iaer_h2so4, :].set(new_qaer_h2so4)
     new_qgas_avg = qgas_avg.at[..., igas_h2so4].set(tmp_q4)
 
-    return new_qgas, new_qaer, new_qgas_avg
+    # uptkrate_h2so4 = sum over modes of uptkaer(h2so4) (F90:3410), the
+    # sink newnuc's KK2002 survival factor uses (F90:4401).
+    uptkrate_h2so4 = jnp.sum(uptkaer_h2so4, axis=-1)
+
+    return new_qgas, new_qaer, new_qgas_avg, uptkrate_h2so4
 
 
 # ---------------------------------------------------------------------------
@@ -1488,7 +1496,8 @@ def _mam_rename_1subarea(qnum_cur, qaer_cur, qaer_delsub_grow4rnam,
 
 
 def _mam_newnuc_1subarea(qgas_cur, qgas_avg, qnum_cur, qaer_cur, qwtr_cur,
-                          temp, pmid, deltat, zmid, pblh, relhum):
+                          temp, pmid, deltat, zmid, pblh, relhum,
+                          uptkrate_h2so4):
     """Port of ``mam_newnuc_1subarea`` (``modal_aero_amicphys.F90:4251-4665``).
 
     Amicphys-orchestration glue around the PR-F2 dispatcher. Pulls the
@@ -1516,23 +1525,10 @@ def _mam_newnuc_1subarea(qgas_cur, qgas_avg, qnum_cur, qaer_cur, qwtr_cur,
     qh2so4_cutoff = 4.0e-16                 # modal_aero_newnuc.F90:33
     qh2so4_cur = qgas_cur[..., igas_h2so4]  # (...,)
     qh2so4_avg = qgas_avg[..., igas_h2so4]
-    # tmp_uptkrate is consumed by the dispatcher's KK2002 calc — gasaerexch
-    # would supply it; we pass the same 1e-3 we used in PR-D for tests.
-    # The amicphys caller passes uptkrate_h2so4 = sum(uptkaer_h2so4) over modes.
-    # In the orchestration we have this from gasaerexch, but extracting it
-    # requires extending the return signature again. For the box-model fixture
-    # the value is ~1e-3, so we approximate by reconstructing from qnum:
-    # see _gas_aer_uptkrates_1box1gas — this is what gasaerexch does at line 3410.
-    # Simpler: re-call the helper here on dgncur_awet from state.
-    # But we don't take dgncur_awet — caller would need to pass it. For
-    # PR-F3 we accept a 0 default and improve later if KK2002 sensitivity
-    # demands.
-    # Actually the box-model fixture sits ABOVE pblh (zmid=3000m vs
-    # pblh=1100m), so the PBL nuc path doesn't activate, and the binary
-    # nuc rate doesn't depend on h2so4_uptkrate either. KK2002 *does*
-    # use it, but only multiplicatively via `tmpa = h2so4_uptkrate*3600`.
-    # Pass 1e-3 as a placeholder; if validation fails, we'll refactor.
-    h2so4_uptkrate = jnp.full_like(qh2so4_cur, 1.0e-3)
+    # tmp_uptkrate = uptkrate_h2so4 from gasaerexch (F90:4401), the
+    # sum over modes of the H2SO4 uptake rate (F90:3410); 0 if
+    # gasaerexch did not run this step (F90:1822).
+    h2so4_uptkrate = jnp.broadcast_to(uptkrate_h2so4, qh2so4_cur.shape)
 
     # Size-bin bounds for Aitken (Fortran lines 4413-4423).
     dgnumlo = data._DGNUMLO[nait]
